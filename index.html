@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description"
+        content="Chess Analysis App - Analyze your Chess.com and Lichess games with local Stockfish engine">
+    <meta name="keywords" content="chess, analysis, stockfish, chess.com, lichess, game review">
+    <title>Chess Analysis | Analyze Your Games</title>
+    <link rel="stylesheet" href="index.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <div id="app">
+        <!-- Header -->
+        <header class="header">
+            <div class="logo">
+                <span class="logo-icon">♔</span>
+                <span class="logo-text">ChessLens</span>
+            </div>
+            <nav class="nav">
+                <button class="nav-btn active" data-view="analyze">Analyze</button>
+                <button class="nav-btn" data-view="games">My Games</button>
+            </nav>
+            <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme">
+                <span class="theme-icon">🌙</span>
+            </button>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Left Panel: Chess Board -->
+            <section class="board-panel">
+                <div class="eval-bar-container">
+                    <div class="eval-bar" id="evalBar">
+                        <div class="eval-bar-white" id="evalBarWhite"></div>
+                        <div class="eval-bar-black" id="evalBarBlack"></div>
+                    </div>
+                    <span class="eval-value" id="evalValue">0.0</span>
+                </div>
+                <div class="board-wrapper">
+                    <div class="chess-board" id="chessBoard"></div>
+                </div>
+                <div class="move-navigator" id="moveNavigator">
+                    <button class="nav-control" id="btnFirst" title="First move">⏮</button>
+                    <button class="nav-control" id="btnPrev" title="Previous move">◀</button>
+                    <button class="nav-control" id="btnAutoplay" title="Autoplay">▶</button>
+                    <button class="nav-control" id="btnNext" title="Next move">▶</button>
+                    <button class="nav-control" id="btnLast" title="Last move">⏭</button>
+                    <button class="nav-control flip-btn" id="btnFlip" title="Flip board">⟳</button>
+                </div>
+            </section>
+
+            <!-- Right Panel: Analysis -->
+            <section class="analysis-panel">
+                <!-- Game Browser Tab -->
+                <div class="panel-section game-browser" id="gameBrowser">
+                    <h2 class="section-title">Import Games</h2>
+                    <div class="platform-tabs">
+                        <button class="platform-tab active" data-platform="chesscom">Chess.com</button>
+                        <button class="platform-tab" data-platform="lichess">Lichess</button>
+                    </div>
+                    <div class="username-input-group">
+                        <input type="text" id="usernameInput" placeholder="Enter username" class="username-input">
+                        <button class="fetch-btn" id="fetchGamesBtn">
+                            <span class="fetch-text">Fetch Games</span>
+                            <span class="fetch-loader hidden"></span>
+                        </button>
+                    </div>
+                    <div class="games-list-container hidden" id="gamesListContainer">
+                        <div class="games-filter">
+                            <select id="timeControlFilter" class="filter-select">
+                                <option value="all">All Time Controls</option>
+                                <option value="bullet">Bullet</option>
+                                <option value="blitz">Blitz</option>
+                                <option value="rapid">Rapid</option>
+                                <option value="daily">Daily</option>
+                            </select>
+                            <select id="resultFilter" class="filter-select">
+                                <option value="all">All Results</option>
+                                <option value="win">Wins</option>
+                                <option value="loss">Losses</option>
+                                <option value="draw">Draws</option>
+                            </select>
+                        </div>
+                        <div class="games-list" id="gamesList"></div>
+                    </div>
+                </div>
+
+                <!-- Analysis Section -->
+                <div class="panel-section analysis-section hidden" id="analysisSection">
+                    <div class="game-header" id="gameHeader">
+                        <div class="player white-player">
+                            <span class="player-name" id="whiteName">White</span>
+                            <span class="player-rating" id="whiteRating"></span>
+                        </div>
+                        <span class="vs">vs</span>
+                        <div class="player black-player">
+                            <span class="player-name" id="blackName">Black</span>
+                            <span class="player-rating" id="blackRating"></span>
+                        </div>
+                    </div>
+
+                    <div class="analysis-controls">
+                        <button class="analyze-btn" id="analyzeBtn">
+                            <span class="analyze-icon">⚡</span>
+                            Analyze Game
+                        </button>
+                        <div class="depth-control">
+                            <label for="depthSlider">Depth:</label>
+                            <input type="range" id="depthSlider" min="10" max="22" value="18">
+                            <span id="depthValue">18</span>
+                        </div>
+                    </div>
+
+                    <div class="analysis-progress hidden" id="analysisProgress">
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="progressFill"></div>
+                        </div>
+                        <span class="progress-text" id="progressText">Analyzing...</span>
+                    </div>
+
+                    <!-- Engine Lines -->
+                    <div class="engine-lines" id="engineLines">
+                        <h3 class="subsection-title">Engine Analysis</h3>
+                        <div class="engine-line" id="engineLine1">
+                            <span class="line-eval"></span>
+                            <span class="line-moves"></span>
+                        </div>
+                        <div class="engine-line" id="engineLine2">
+                            <span class="line-eval"></span>
+                            <span class="line-moves"></span>
+                        </div>
+                        <div class="engine-line" id="engineLine3">
+                            <span class="line-eval"></span>
+                            <span class="line-moves"></span>
+                        </div>
+                    </div>
+
+                    <!-- Eval Graph -->
+                    <div class="eval-graph-container">
+                        <h3 class="subsection-title">Evaluation</h3>
+                        <div class="eval-graph" id="evalGraph">
+                            <svg id="evalGraphSvg" viewBox="0 0 400 100" preserveAspectRatio="none"></svg>
+                        </div>
+                    </div>
+
+                    <!-- Game Stats -->
+                    <div class="game-stats hidden" id="gameStats">
+                        <h3 class="subsection-title">Accuracy</h3>
+                        <div class="accuracy-display">
+                            <div class="accuracy-player white">
+                                <div class="accuracy-circle" id="whiteAccuracy">
+                                    <svg viewBox="0 0 36 36">
+                                        <path class="accuracy-bg"
+                                            d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                                        <path class="accuracy-fill white-fill" id="whiteAccuracyPath"
+                                            stroke-dasharray="0, 100"
+                                            d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                                    </svg>
+                                    <span class="accuracy-value" id="whiteAccuracyValue">--</span>
+                                </div>
+                                <span class="accuracy-label">White</span>
+                            </div>
+                            <div class="accuracy-player black">
+                                <div class="accuracy-circle" id="blackAccuracy">
+                                    <svg viewBox="0 0 36 36">
+                                        <path class="accuracy-bg"
+                                            d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                                        <path class="accuracy-fill black-fill" id="blackAccuracyPath"
+                                            stroke-dasharray="0, 100"
+                                            d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                                    </svg>
+                                    <span class="accuracy-value" id="blackAccuracyValue">--</span>
+                                </div>
+                                <span class="accuracy-label">Black</span>
+                            </div>
+                        </div>
+                        <div class="move-breakdown" id="moveBreakdown">
+                            <!-- Filled by JS -->
+                        </div>
+                    </div>
+
+                    <!-- Move List -->
+                    <div class="move-list-container">
+                        <h3 class="subsection-title">Moves</h3>
+                        <div class="move-list" id="moveList"></div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Loading Overlay -->
+        <div class="loading-overlay hidden" id="loadingOverlay">
+            <div class="loading-spinner"></div>
+            <p class="loading-text" id="loadingText">Loading Stockfish Engine...</p>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/chess.js@0.12.0/chess.min.js"></script>
+    <script src="src/app.js"></script>
+</body>
+
+</html>
