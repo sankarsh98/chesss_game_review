@@ -558,6 +558,85 @@ select {
     }
 }
 
+/* PGN Input Styles */
+.pgn-input-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-md);
+}
+
+.pgn-upload-area {
+    border: 2px dashed var(--bg-elevated);
+    border-radius: var(--radius-md);
+    padding: var(--spacing-xl);
+    text-align: center;
+    transition: all var(--transition-fast);
+    cursor: pointer;
+}
+
+.pgn-upload-area:hover,
+.pgn-upload-area.dragover {
+    border-color: var(--accent-primary);
+    background: rgba(88, 166, 255, 0.05);
+}
+
+.pgn-upload-area .upload-icon {
+    font-size: 2rem;
+    margin-bottom: var(--spacing-sm);
+}
+
+.pgn-upload-area p {
+    color: var(--text-secondary);
+    margin: 0;
+}
+
+.link-btn {
+    background: none;
+    color: var(--accent-primary);
+    text-decoration: underline;
+    cursor: pointer;
+    padding: 0;
+}
+
+.pgn-divider {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-md);
+    color: var(--text-muted);
+    font-size: var(--font-size-sm);
+}
+
+.pgn-divider::before,
+.pgn-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--bg-elevated);
+}
+
+.pgn-textarea {
+    width: 100%;
+    min-height: 120px;
+    padding: var(--spacing-md);
+    border-radius: var(--radius-md);
+    border: 2px solid var(--bg-elevated);
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    font-family: monospace;
+    font-size: var(--font-size-sm);
+    resize: vertical;
+    transition: all var(--transition-fast);
+}
+
+.pgn-textarea:focus {
+    outline: none;
+    border-color: var(--accent-primary);
+}
+
+.pgn-textarea::placeholder {
+    color: var(--text-muted);
+}
+
 /* Games Filter */
 .games-filter {
     display: flex;
@@ -931,6 +1010,11 @@ select {
     color: white;
 }
 
+.breakdown-icon.excellent {
+    background: var(--move-great);
+    color: white;
+}
+
 .breakdown-icon.good {
     background: var(--move-good);
     color: white;
@@ -1026,6 +1110,10 @@ select {
 
 .move-classification.best {
     background: var(--move-best);
+}
+
+.move-classification.excellent {
+    background: var(--move-great);
 }
 
 .move-classification.good {

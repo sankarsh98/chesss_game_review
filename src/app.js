@@ -843,6 +843,41 @@ function setupEventHandlers() {
         if (e.key === 'Enter') fetchGames();
     });
 
+    // PGN file upload handlers
+    const pgnDropZone = document.getElementById('pgnDropZone');
+    const pgnFileInput = document.getElementById('pgnFileInput');
+    const pgnBrowseBtn = document.getElementById('pgnBrowseBtn');
+    const loadPgnBtn = document.getElementById('loadPgnBtn');
+
+    if (pgnBrowseBtn) {
+        pgnBrowseBtn.addEventListener('click', () => pgnFileInput.click());
+    }
+
+    if (pgnFileInput) {
+        pgnFileInput.addEventListener('change', (e) => {
+            if (e.target.files[0]) loadPgnFile(e.target.files[0]);
+        });
+    }
+
+    if (pgnDropZone) {
+        pgnDropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            pgnDropZone.classList.add('dragover');
+        });
+        pgnDropZone.addEventListener('dragleave', () => {
+            pgnDropZone.classList.remove('dragover');
+        });
+        pgnDropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            pgnDropZone.classList.remove('dragover');
+            if (e.dataTransfer.files[0]) loadPgnFile(e.dataTransfer.files[0]);
+        });
+    }
+
+    if (loadPgnBtn) {
+        loadPgnBtn.addEventListener('click', loadPgnFromText);
+    }
+
     document.getElementById('timeControlFilter').addEventListener('change', filterGames);
     document.getElementById('resultFilter').addEventListener('change', filterGames);
 
@@ -895,6 +930,70 @@ function selectPlatform(platform) {
     document.querySelectorAll('.platform-tab').forEach(tab => {
         tab.classList.toggle('active', tab.dataset.platform === platform);
     });
+
+    // Toggle between username input and PGN input
+    const usernameGroup = document.getElementById('usernameInputGroup');
+    const pgnGroup = document.getElementById('pgnInputGroup');
+    const gamesListContainer = document.getElementById('gamesListContainer');
+
+    if (platform === 'pgn') {
+        usernameGroup.classList.add('hidden');
+        pgnGroup.classList.remove('hidden');
+        gamesListContainer.classList.add('hidden');
+    } else {
+        usernameGroup.classList.remove('hidden');
+        pgnGroup.classList.add('hidden');
+    }
+}
+
+async function loadPgnFile(file) {
+    try {
+        const text = await file.text();
+        loadGameFromPgn(text, file.name);
+    } catch (error) {
+        alert('Failed to read PGN file: ' + error.message);
+    }
+}
+
+function loadPgnFromText() {
+    const text = document.getElementById('pgnTextInput').value.trim();
+    if (!text) {
+        alert('Please paste a PGN');
+        return;
+    }
+    loadGameFromPgn(text, 'Pasted Game');
+}
+
+function loadGameFromPgn(pgnText, source) {
+    try {
+        // Parse PGN headers
+        const headers = {};
+        const headerRegex = /\[(\w+)\s+"([^"]*)"\]/g;
+        let match;
+        while ((match = headerRegex.exec(pgnText)) !== null) {
+            headers[match[1]] = match[2];
+        }
+
+        // Create game object
+        const game = {
+            id: 'pgn_' + Date.now(),
+            pgn: pgnText,
+            white: { username: headers.White || 'White', rating: headers.WhiteElo || '' },
+            black: { username: headers.Black || 'Black', rating: headers.BlackElo || '' },
+            result: headers.Result || '*',
+            timeControl: headers.TimeControl || 'Unknown',
+            date: headers.Date || new Date().toISOString().split('T')[0],
+            source: 'pgn'
+        };
+
+        // Load and display the game
+        selectGame(game);
+
+        // Show success
+        console.log('PGN loaded successfully:', headers.White, 'vs', headers.Black);
+    } catch (error) {
+        alert('Invalid PGN format: ' + error.message);
+    }
 }
 
 async function fetchGames() {
@@ -1092,56 +1191,47 @@ async function analyzeGame() {
     }
 }
 
-function classifyMove(evalChange, prevEval, currEval, isWhiteMove, playedMove, bestMove) {
-    // evalChange is the loss in centipawns from the player's perspective
-    // Negative = player lost advantage, Positive = player gained advantage
+function classifyMove(evalLoss, prevEval, currEval, isWhiteMove, playedMove, bestMove) {
+    // PRD-compliant move classification
+    // evalLoss is in centipawns (negative = player lost advantage)
 
-    // Chess.com-style classification thresholds (in centipawns)
-    const BRILLIANT_BONUS = 150;     // Finding a move that gains significant advantage
-    const GREAT_THRESHOLD = -10;     // Within 0.1 of best move
-    const GOOD_THRESHOLD = -25;      // Within 0.25 of best move  
-    const BOOK_THRESHOLD = -25;      // Opening book moves
-    const INACCURACY_THRESHOLD = -50;  // Lost 0.5 pawns
-    const MISTAKE_THRESHOLD = -100;    // Lost 1 pawn
-    const BLUNDER_THRESHOLD = -200;    // Lost 2+ pawns
-    const MISS_THRESHOLD = -300;       // Missed winning move
+    // Calculate move accuracy using PRD formula: max(0, 100 * (1 - eval_loss / 100))
+    const absLoss = Math.abs(Math.min(0, evalLoss));
+    const moveAccuracy = Math.max(0, 100 * (1 - absLoss / 100));
 
-    // Normalize evalChange (positive = good for player, negative = bad)
-    const loss = evalChange; // Already calculated from player's perspective
-
-    // Check for brilliant move: significant improvement in a bad position
-    // or finding a winning tactic
-    if (loss >= BRILLIANT_BONUS) {
-        return { type: 'brilliant', symbol: '!!', label: 'Brilliant', color: '#1cada8' };
+    // Classification thresholds based on eval loss (centipawns)
+    // Brilliant: Found a move that gains significant advantage (sacrifice or deep tactic)
+    if (evalLoss >= 150) {
+        return { type: 'brilliant', symbol: '!!', label: 'Brilliant', color: '#1cada8', accuracy: 100 };
     }
 
-    // Great move: finding the best or near-best move
-    if (loss >= GREAT_THRESHOLD) {
-        return { type: 'great', symbol: '!', label: 'Great', color: '#96bc4b' };
+    // Best: The engine's top choice (loss = 0 or gain)
+    if (evalLoss >= 0) {
+        return { type: 'best', symbol: '✓', label: 'Best', color: '#96bc4b', accuracy: 100 };
     }
 
-    // Good/Book move: acceptable move within small margin
-    if (loss >= GOOD_THRESHOLD) {
-        return { type: 'good', symbol: '', label: 'Good', color: '#96bc4b' };
+    // Excellent: Very close to best move (within 10 cp)
+    if (evalLoss >= -10) {
+        return { type: 'excellent', symbol: '!', label: 'Excellent', color: '#96bc4b', accuracy: moveAccuracy };
     }
 
-    // Inaccuracy: slight loss of advantage
-    if (loss >= INACCURACY_THRESHOLD) {
-        return { type: 'inaccuracy', symbol: '?!', label: 'Inaccuracy', color: '#f7c631' };
+    // Good: Acceptable move (within 25 cp)
+    if (evalLoss >= -25) {
+        return { type: 'good', symbol: '', label: 'Good', color: '#a3be6c', accuracy: moveAccuracy };
     }
 
-    // Mistake: moderate loss
-    if (loss >= MISTAKE_THRESHOLD) {
-        return { type: 'mistake', symbol: '?', label: 'Mistake', color: '#e6912c' };
+    // Inaccuracy: Slight mistake (25-50 cp loss)
+    if (evalLoss >= -50) {
+        return { type: 'inaccuracy', symbol: '?!', label: 'Inaccuracy', color: '#f7c631', accuracy: moveAccuracy };
     }
 
-    // Blunder: major loss
-    if (loss >= BLUNDER_THRESHOLD) {
-        return { type: 'blunder', symbol: '??', label: 'Blunder', color: '#ca3431' };
+    // Mistake: Moderate error (50-100 cp loss)
+    if (evalLoss >= -100) {
+        return { type: 'mistake', symbol: '?', label: 'Mistake', color: '#e6912c', accuracy: moveAccuracy };
     }
 
-    // Miss: catastrophic blunder (missed win, allowed mate, etc.)
-    return { type: 'miss', symbol: '???', label: 'Miss', color: '#ca3431' };
+    // Blunder: Major error (100+ cp loss)
+    return { type: 'blunder', symbol: '??', label: 'Blunder', color: '#ca3431', accuracy: moveAccuracy };
 }
 
 function updateProgress(current, total) {
@@ -1194,12 +1284,12 @@ function showGameStats() {
 
     const classifications = [
         { type: 'brilliant', label: 'Brilliant', symbol: '!!', color: '#1cada8' },
-        { type: 'great', label: 'Great', symbol: '!', color: '#96bc4b' },
-        { type: 'good', label: 'Good', symbol: '', color: '#96bc4b' },
+        { type: 'best', label: 'Best', symbol: '✓', color: '#96bc4b' },
+        { type: 'excellent', label: 'Excellent', symbol: '!', color: '#96bc4b' },
+        { type: 'good', label: 'Good', symbol: '', color: '#a3be6c' },
         { type: 'inaccuracy', label: 'Inaccuracy', symbol: '?!', color: '#f7c631' },
         { type: 'mistake', label: 'Mistake', symbol: '?', color: '#e6912c' },
         { type: 'blunder', label: 'Blunder', symbol: '??', color: '#ca3431' },
-        { type: 'miss', label: 'Miss', symbol: '???', color: '#ca3431' },
     ];
 
     for (const cls of classifications) {
@@ -1224,19 +1314,28 @@ function calculateAccuracy(color) {
 
     if (colorMoves.length === 0) return 0;
 
-    // Chess.com-style accuracy weights
-    const weights = {
-        brilliant: 100,
-        great: 100,
-        good: 90,
-        inaccuracy: 60,
-        mistake: 30,
-        blunder: 0,
-        miss: 0
-    };
+    // PRD phase weights: Opening: 0.7, Middlegame: 1.0, Endgame: 1.2
+    const totalMoves = state.analyses.length - 1; // Exclude starting position
 
-    const total = colorMoves.reduce((sum, move) => sum + (weights[move.classification?.type] ?? 70), 0);
-    return Math.round(total / colorMoves.length);
+    function getPhaseWeight(moveIndex) {
+        const progress = moveIndex / totalMoves;
+        if (progress < 0.2) return 0.7;  // Opening (first 20%)
+        if (progress < 0.7) return 1.0;  // Middlegame (20-70%)
+        return 1.2;                       // Endgame (70%+)
+    }
+
+    // PRD formula: final_accuracy = sum(weighted_move_accuracy) / sum(weights)
+    let weightedSum = 0;
+    let totalWeight = 0;
+
+    colorMoves.forEach(move => {
+        const moveAccuracy = move.classification?.accuracy ?? 70;
+        const weight = getPhaseWeight(move.moveIndex);
+        weightedSum += moveAccuracy * weight;
+        totalWeight += weight;
+    });
+
+    return totalWeight > 0 ? Math.round(weightedSum / totalWeight) : 0;
 }
 
 function countClassifications(color) {

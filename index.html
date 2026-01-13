@@ -63,12 +63,36 @@
                     <div class="platform-tabs">
                         <button class="platform-tab active" data-platform="chesscom">Chess.com</button>
                         <button class="platform-tab" data-platform="lichess">Lichess</button>
+                        <button class="platform-tab" data-platform="pgn">PGN</button>
                     </div>
-                    <div class="username-input-group">
+
+                    <!-- Username Input (Chess.com/Lichess) -->
+                    <div class="username-input-group" id="usernameInputGroup">
                         <input type="text" id="usernameInput" placeholder="Enter username" class="username-input">
                         <button class="fetch-btn" id="fetchGamesBtn">
                             <span class="fetch-text">Fetch Games</span>
                             <span class="fetch-loader hidden"></span>
+                        </button>
+                    </div>
+
+                    <!-- PGN Input (File/Paste) -->
+                    <div class="pgn-input-group hidden" id="pgnInputGroup">
+                        <div class="pgn-upload-area" id="pgnDropZone">
+                            <input type="file" id="pgnFileInput" accept=".pgn" style="display: none;">
+                            <div class="upload-icon">📁</div>
+                            <p>Drop PGN file here or <button class="link-btn" id="pgnBrowseBtn">browse</button></p>
+                        </div>
+                        <div class="pgn-divider"><span>or paste PGN</span></div>
+                        <textarea id="pgnTextInput" class="pgn-textarea" placeholder="Paste PGN text here...
+
+Example:
+[Event &quot;Casual Game&quot;]
+[White &quot;Player1&quot;]
+[Black &quot;Player2&quot;]
+
+1. e4 e5 2. Nf3 Nc6..."></textarea>
+                        <button class="fetch-btn" id="loadPgnBtn">
+                            <span>Load Game</span>
                         </button>
                     </div>
                     <div class="games-list-container hidden" id="gamesListContainer">
